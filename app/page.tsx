@@ -12,7 +12,6 @@ type Student = {
   passingYear: string;
   session: string;
 };
-
 export default function Home() {
   const [student, setStudent] = useState<Student>({
     registrationNo: "",
