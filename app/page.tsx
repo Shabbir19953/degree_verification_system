@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRef, useState } from "react";
@@ -25,6 +24,7 @@ export default function Home() {
   });
 
   const [generated, setGenerated] = useState(false);
+  const [inProgress, setInProgress] = useState(false);
 
   const qrRef = useRef<HTMLCanvasElement>(null);
   const barcodeRef = useRef<SVGSVGElement>(null);
@@ -37,157 +37,79 @@ export default function Home() {
     setGenerated(false);
   };
 
-
-
   const generateCodes = async () => {
-  const isEmpty = Object.values(student).some(
-    (value) => !value.trim()
-  );
+    const isEmpty = Object.values(student).some((value) => !value.trim());
 
-  if (isEmpty) {
-    alert("Please fill all student information.");
-    return;
-  }
-
-  try {
-    // First save student information in database
-    const response = await fetch("/api/students", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ...student,
-        cgpa: Number(student.cgpa),
-        passingYear: Number(student.passingYear),
-      }),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      alert(result.error || "Student registration failed.");
+    if (isEmpty) {
+      alert("Please fill all student information.");
       return;
     }
 
-    // Create verification URL
-    // const verificationURL =
-    //   `${window.location.origin}/verify/${result.verificationId}`;
+    const cgpaNumber = Number(student.cgpa);
+    const passingYearNumber = Number(student.passingYear);
 
-    // // Generate QR code
-    // if (qrRef.current) {
-    //   await QRCode.toCanvas(
-    //     qrRef.current,
-    //     verificationURL,
-    //     {
-    //       width: 250,
-    //       margin: 2,
-    //       errorCorrectionLevel: "H",
-    //     }
-    //   );
-    // }
+    if (Number.isNaN(cgpaNumber) || Number.isNaN(passingYearNumber)) {
+      alert("Please enter valid numbers for CGPA and Passing Year.");
+      return;
+    }
 
+    setInProgress(true);
+    setGenerated(false);
 
+    try {
+      // 1. Save student information in database
+      const response = await fetch("/api/students", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...student,
+          cgpa: cgpaNumber,
+          passingYear: passingYearNumber,
+        }),
+      });
 
-    const verificationURL =
-  `${window.location.origin}/verify/${result.verificationId}`;
+      const result = await response.json();
 
-// QR Code
-await QRCode.toCanvas(qrRef.current!, verificationURL, {
-  width: 250,
-  margin: 2,
-});
+      if (!response.ok) {
+        alert(result.error || "Student registration failed.");
+        return;
+      }
 
-// Barcode
-JsBarcode(barcodeRef.current!, verificationURL, {
-  format: "CODE128",
-  width: 2,
-  height: 80,
-  displayValue: false,
-});
+      // 2. Build verification URL
+      const verificationURL = `${window.location.origin}/verify/${result.verificationId}`;
 
+      // 3. Generate QR Code
+      if (qrRef.current) {
+        await QRCode.toCanvas(qrRef.current, verificationURL, {
+          width: 250,
+          margin: 2,
+          errorCorrectionLevel: "H",
+        });
+      }
 
-    // Generate barcode containing the same URL
-    if (barcodeRef.current) {
-      JsBarcode(
-        barcodeRef.current,
-        verificationURL,
-        {
+      // 4. Generate Barcode (single call)
+      if (barcodeRef.current) {
+        JsBarcode(barcodeRef.current, verificationURL, {
           format: "CODE128",
           width: 2,
           height: 80,
           displayValue: false,
           margin: 10,
-        }
-      );
+        });
+      }
+
+      setGenerated(true);
+      alert("Student registered and codes generated!");
+    } catch (error) {
+      console.error(error);
+      alert("Something went wrong.");
+    } finally {
+      // Always runs whether the request succeeds or fails
+      setInProgress(false);
     }
-
-    setGenerated(true);
-
-    alert("Student registered and codes generated!");
-
-  } catch (error) {
-    console.error(error);
-    alert("Something went wrong.");
-  }
-};
-
-
-  // const generateCodes = async () => {
-  //   const isEmpty = Object.values(student).some(
-  //     (value) => !value.trim()
-  //   );
-
-  //   if (isEmpty) {
-  //     alert("Please fill in all student information.");
-  //     return;
-  //   }
-
-  //   try {
-  //     // Generate QR Code containing all student information
-  //     const studentData = JSON.stringify({
-  //       registrationNo: student.registrationNo,
-  //       name: student.name,
-  //       fatherName: student.fatherName,
-  //       cgpa: student.cgpa,
-  //       passingYear: student.passingYear,
-  //       session: student.session,
-  //     });
-
-  //     if (qrRef.current) {
-  //       await QRCode.toCanvas(qrRef.current, studentData, {
-  //         width: 250,
-  //         margin: 2,
-  //         errorCorrectionLevel: "H",
-  //         color: {
-  //           dark: "#000000",
-  //           light: "#FFFFFF",
-  //         },
-  //       });
-  //     }
-
-  //     // Generate Code 128 Barcode
-  //     if (barcodeRef.current) {
-  //       JsBarcode(
-  //         barcodeRef.current,
-  //         student.registrationNo,
-  //         {
-  //           format: "CODE128",
-  //           width: 2,
-  //           height: 80,
-  //           displayValue: true,
-  //           fontSize: 16,
-  //           margin: 10,
-  //         }
-  //       );
-  //     }
-
-  //     setGenerated(true);
-  //   } catch (error) {
-  //     console.error(error);
-  //     alert("Unable to generate codes.");
-  //   }
-  // };
+  };
 
   // Download QR Code
   const downloadQR = () => {
@@ -203,17 +125,13 @@ JsBarcode(barcodeRef.current!, verificationURL, {
   const downloadBarcode = () => {
     if (!barcodeRef.current) return;
 
-    const svgData = new XMLSerializer().serializeToString(
-      barcodeRef.current
-    );
-
+    const svgData = new XMLSerializer().serializeToString(barcodeRef.current);
     const blob = new Blob([svgData], {
       type: "image/svg+xml;charset=utf-8",
     });
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-
     link.href = url;
     link.download = `${student.registrationNo}-Barcode.svg`;
     link.click();
@@ -224,28 +142,27 @@ JsBarcode(barcodeRef.current!, verificationURL, {
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-10">
       <div className="mx-auto max-w-5xl">
-
         {/* Header */}
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold text-slate-800">
             Student QR & Barcode Generator
           </h1>
+
           <p className="mt-2 text-slate-500">
-            Generate student identification codes easily.
+            {inProgress
+              ? "inProgress"
+              : "Generate student identification codes easily."}
           </p>
         </div>
 
         <div className="grid gap-8 md:grid-cols-2">
-
           {/* Student Form */}
           <section className="rounded-xl bg-white p-6 shadow">
-
             <h2 className="mb-5 text-xl font-semibold text-slate-800">
               Student Information
             </h2>
 
             <div className="space-y-4">
-
               {[
                 {
                   label: "Registration Number",
@@ -289,41 +206,36 @@ JsBarcode(barcodeRef.current!, verificationURL, {
                     value={student[field.name as keyof Student]}
                     onChange={handleChange}
                     placeholder={field.placeholder}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    disabled={inProgress}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                   />
                 </div>
               ))}
 
               <button
                 onClick={generateCodes}
-                className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700"
+                disabled={inProgress}
+                className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
               >
-                Generate QR & Barcode
+                {inProgress ? "inProgress..." : "Generate QR & Barcode"}
               </button>
-
             </div>
           </section>
 
           {/* Generated Codes */}
           <section className="rounded-xl bg-white p-6 shadow">
-
             <h2 className="mb-5 text-xl font-semibold text-slate-800">
               Generated Codes
             </h2>
 
             <div className="space-y-6">
-
               {/* QR Code */}
               <div className="rounded-lg border border-slate-200 p-4 text-center">
-
                 <h3 className="mb-3 font-semibold text-slate-700">
                   Student QR Code
                 </h3>
 
-                <canvas
-                  ref={qrRef}
-                  className="mx-auto max-w-full"
-                />
+                <canvas ref={qrRef} className="mx-auto max-w-full" />
 
                 {generated && (
                   <button
@@ -333,12 +245,10 @@ JsBarcode(barcodeRef.current!, verificationURL, {
                     Download QR Code
                   </button>
                 )}
-
               </div>
 
               {/* Barcode */}
               <div className="rounded-lg border border-slate-200 p-4 text-center">
-
                 <h3 className="mb-3 font-semibold text-slate-700">
                   Student Barcode
                 </h3>
@@ -355,12 +265,9 @@ JsBarcode(barcodeRef.current!, verificationURL, {
                     Download Barcode
                   </button>
                 )}
-
               </div>
-
             </div>
           </section>
-
         </div>
       </div>
     </main>
