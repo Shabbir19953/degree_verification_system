@@ -1,5 +1,4 @@
-
-import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -33,7 +32,7 @@ async function getStudent(id: string) {
   return response.json();
 }
 
-export default async function VerifyStudent({ params }: Props) {
+async function VerificationResult({ params }: Props) {
   const { id } = await params;
 
   let result;
@@ -48,77 +47,87 @@ export default async function VerifyStudent({ params }: Props) {
 
   if (!result.verified || !student) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-        <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
-          <div className="text-6xl text-red-600">✕</div>
+      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
+        <div className="text-6xl text-red-600">✕</div>
 
-          <h1 className="mt-4 text-3xl font-bold text-red-600">
-            NOT VERIFIED
-          </h1>
+        <h1 className="mt-4 text-3xl font-bold text-red-600">
+          NOT VERIFIED
+        </h1>
 
-          <p className="mt-3 text-slate-600">
-            {result.message || "Student information could not be verified."}
-          </p>
-        </div>
-      </main>
+        <p className="mt-3 text-slate-600">
+          {result.message || "Student information could not be verified."}
+        </p>
+      </div>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-lg">
+    <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-lg">
+      <div className="bg-green-600 p-6 text-center text-white">
+        <div className="text-5xl">✓</div>
 
-        <div className="bg-green-600 p-6 text-center text-white">
-          <div className="text-5xl">✓</div>
+        <h1 className="mt-2 text-3xl font-bold">
+          VERIFIED
+        </h1>
 
-          <h1 className="mt-2 text-3xl font-bold">
-            VERIFIED
-          </h1>
-
-          <p className="mt-2 text-green-100">
-            Student record successfully verified.
-          </p>
-        </div>
-
-        <div className="p-6">
-
-          <h2 className="mb-5 text-xl font-bold text-slate-800">
-            Student Information
-          </h2>
-
-          {[
-            ["Registration Number", student.registrationNo],
-            ["Student Name", student.name],
-            ["Father Name", student.fatherName],
-            ["CGPA", student.cgpa.toFixed(2)],
-            ["Passing Year", String(student.passingYear)],
-            ["Session", student.session],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="flex flex-col gap-1 border-b py-3 sm:flex-row sm:justify-between"
-            >
-              <span className="text-sm text-slate-500">
-                {label}
-              </span>
-
-              <span className="font-semibold text-slate-800">
-                {value}
-              </span>
-            </div>
-          ))}
-
-          <div className="mt-6 rounded-lg bg-green-50 p-4 text-center text-sm text-green-800">
-            This record is available in the official student verification database.
-          </div>
-
-        </div>
-
-        <div className="border-t p-4 text-center text-xs text-slate-500">
-          Official Student Verification System
-        </div>
-
+        <p className="mt-2 text-green-100">
+          Student record successfully verified.
+        </p>
       </div>
+
+      <div className="p-6">
+        <h2 className="mb-5 text-xl font-bold text-slate-800">
+          Student Information
+        </h2>
+
+        {[
+          ["Registration Number", student.registrationNo],
+          ["Student Name", student.name],
+          ["Father Name", student.fatherName],
+          ["CGPA", student.cgpa.toFixed(2)],
+          ["Passing Year", String(student.passingYear)],
+          ["Session", student.session],
+        ].map(([label, value]) => (
+          <div
+            key={label}
+            className="flex flex-col gap-1 border-b py-3 sm:flex-row sm:justify-between"
+          >
+            <span className="text-sm text-slate-500">
+              {label}
+            </span>
+
+            <span className="font-semibold text-slate-800">
+              {value}
+            </span>
+          </div>
+        ))}
+
+        <div className="mt-6 rounded-lg bg-green-50 p-4 text-center text-sm text-green-800">
+          This record is available in the official student verification database.
+        </div>
+      </div>
+
+      <div className="border-t p-4 text-center text-xs text-slate-500">
+        Official Student Verification System
+      </div>
+    </div>
+  );
+}
+
+export default function VerifyStudent({ params }: Props) {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
+      <Suspense
+        fallback={
+          <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-lg">
+            <p className="text-lg font-medium text-slate-600">
+              Verifying student record...
+            </p>
+          </div>
+        }
+      >
+        <VerificationResult params={params} />
+      </Suspense>
     </main>
   );
 }
